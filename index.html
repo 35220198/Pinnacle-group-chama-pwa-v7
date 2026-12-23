@@ -451,8 +451,68 @@
     function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>el.style.display='none',2600);}
     function addLog(type,text,reason='',amount=0){state.auditLog.unshift({id:'l_'+Date.now()+Math.random().toString(36).slice(2,5),type,text,reason,amount,time:nowStamp(),official:currentOfficial?currentOfficial.label:''});}
 
-    function startSplash(){setTimeout(()=>{document.getElementById('splash-1').classList.remove('active');document.getElementById('splash-2').classList.add('active');document.getElementById('splash-coin').classList.add('animate-spin-matte');document.getElementById('splash-matte').classList.add('animate-matte');setTimeout(()=>{document.getElementById('splash-2').classList.remove('active');document.getElementById('splash-3').classList.add('active');setTimeout(finishSplash,2500);},2500);},2200);}
-    function finishSplash(){document.getElementById('splash-overlay').classList.add('hidden');}
+    let splashDone = false;
+
+    function finishSplash() {
+      if (splashDone) return;
+      splashDone = true;
+
+      const overlay = document.getElementById('splash-overlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.style.display = 'none';
+      }
+    }
+
+    function startSplash() {
+      const overlay = document.getElementById('splash-overlay');
+
+      if (!overlay) {
+        finishSplash();
+        return;
+      }
+
+      // Allow the user to skip the splash immediately.
+      overlay.addEventListener('click', finishSplash);
+
+      // Safety net: the splash must never trap the app.
+      const safetyTimer = setTimeout(finishSplash, 6500);
+
+      try {
+        setTimeout(function () {
+          if (splashDone) return;
+
+          const splash1 = document.getElementById('splash-1');
+          const splash2 = document.getElementById('splash-2');
+          const splashCoin = document.getElementById('splash-coin');
+          const splashMatte = document.getElementById('splash-matte');
+
+          if (splash1) splash1.classList.remove('active');
+          if (splash2) splash2.classList.add('active');
+          if (splashCoin) splashCoin.classList.add('animate-spin-matte');
+          if (splashMatte) splashMatte.classList.add('animate-matte');
+
+          setTimeout(function () {
+            if (splashDone) return;
+
+            if (splash2) splash2.classList.remove('active');
+
+            const splash3 = document.getElementById('splash-3');
+            if (splash3) splash3.classList.add('active');
+
+            setTimeout(function () {
+              clearTimeout(safetyTimer);
+              finishSplash();
+            }, 2200);
+          }, 2200);
+        }, 1800);
+      } catch (err) {
+        console.warn('Splash fallback triggered:', err);
+        clearTimeout(safetyTimer);
+        finishSplash();
+      }
+    }
+
     function switchTab(name){document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));if(name==='activity')setTimeout(()=>{draw3DPieChart();drawBarLineChart();},60);window.scrollTo({top:0,behavior:'smooth'});}
     function openModal(id){document.getElementById(id).classList.add('open');}
     function closeModal(id){document.getElementById(id).classList.remove('open');}
