@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B3B24" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+  <title>The Pinnacle Group — Self Help</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+
+  <style>
+    :root {
+      --forest: #0B3B24; --forest-mid: #114B2F; --cream: #F6F7F4; --white: #FFFFFF;
+      --gold: #D4AF37; --gold-dark: #C59B27; --gold-soft: #FAF3DC; --text: #10241A;
+      --muted: #5C6F65; --border: #E5EAE7; --emerald: #0E8A56; --emerald-bg: #E6F6EE;
+      --amber: #B7791F; --amber-bg: #FEF5E7; --crimson: #C53030; --crimson-bg: #FDECEC;
+      --shadow-sm: 0 2px 8px rgba(11,59,36,0.06); --shadow-md: 0 8px 24px rgba(11,59,36,0.12);
+      --radius: 20px; --nav-h: 74px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    body { background: var(--cream); color: var(--text); min-height: 100dvh; display: flex; justify-content: center; overflow-x: hidden; }
+    .app-shell { width: 100%; max-width: 480px; min-height: 100dvh; background: var(--cream); position: relative; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 28px); box-shadow: 0 0 40px rgba(0,0,0,0.08); }
+
+    /* Splash */
+    #splash-overlay { position: fixed; inset: 0; z-index: 9999; background: linear-gradient(160deg,#072617 0%,#0B3B24 55%,#114B2F 100%); display: flex; align-items: center; justify-content: center; padding: 24px; color: var(--white); transition: opacity .6s ease, visibility .6s ease; }
+    #splash-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-stage { display: none; width: 100%; max-width: 400px; text-align: center; animation: fadeUp .65s ease forwards; }
+    .splash-stage.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .scripture-card { background: rgba(255,255,255,.08); border: 1px solid rgba(212,175,55,.4); border-radius: 24px; padding: 32px 24px; }
+    .scripture-card p { font-size: 1.06rem; line-height: 1.65; font-style: italic; color: #F8F9F5; margin-bottom: 16px; }
+    .scripture-ref { color: var(--gold); font-weight: 700; font-size: .88rem; letter-spacing: .5px; text-transform: uppercase; }
+    .emblem-wrap { position: relative; width: 170px; height: 170px; display: flex; align-items: center; justify-content: center; }
+    .emblem-coin { width: 152px; height: 152px; border-radius: 50%; object-fit: cover; border: 4px solid #FFF2B8; box-shadow: 0 12px 35px rgba(212,175,55,.5); }
+    .emblem-coin.animate-spin-matte { animation: coinSpinReveal 2.6s cubic-bezier(.22,1,.36,1) forwards; }
+    .matte-mask { position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle,transparent 35%,#0B3B24 72%); opacity: 0; pointer-events: none; }
+    .matte-mask.animate-matte { animation: alphaInvertedMatte 1.5s ease 1.1s forwards; }
+    @keyframes coinSpinReveal { 0%{transform:scale(.7) rotateY(0) rotate(0);opacity:.25} 45%{transform:scale(1) rotateY(360deg) rotate(360deg);opacity:1} 75%{transform:scale(1.18) rotateY(360deg) rotate(360deg);opacity:1} 100%{transform:scale(1.32) rotateY(360deg) rotate(360deg);opacity:0} }
+    @keyframes alphaInvertedMatte { 0%{opacity:0;transform:scale(.8)} 50%{opacity:.9;transform:scale(1.15)} 100%{opacity:1;transform:scale(1.4)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    .welcome-card { background: var(--white); color: var(--text); border-radius: 26px; padding: 32px 24px; width: 100%; }
+    .welcome-card h2 { color: var(--forest); font-size: 1.32rem; margin: 12px 0 8px; }
+    .welcome-card p { color: var(--muted); font-size: .95rem; margin-bottom: 22px; }
+
+    /* Header */
+    .top-header { background: var(--forest); color: var(--white); padding: calc(16px + env(safe-area-inset-top)) 18px 66px; border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+    .header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand-block { display: flex; align-items: center; gap: 10px; }
+    .mini-coin { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #FFF2B8; flex-shrink: 0; background: var(--gold); }
+    .brand-title { font-size: 1rem; font-weight: 700; }
+    .brand-sub { font-size: .72rem; color: var(--gold); margin-top: 1px; }
+    .admin-pill { background: rgba(255,255,255,.14); border: 1px solid rgba(212,175,55,.45); color: var(--white); padding: 7px 12px; border-radius: 999px; font-size: .74rem; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .admin-pill.unlocked { background: var(--gold); color: var(--forest); border-color: #FFF2B8; }
+
+    .main-content { padding: 0 16px; margin-top: -48px; }
+    .tab-pane { display: none; animation: fadeUp .28s ease; }
+    .tab-pane.active { display: block; }
+    .hero-card { background: linear-gradient(135deg,#0E442A 0%,#092E1C 100%); color: var(--white); border-radius: 24px; padding: 20px; box-shadow: var(--shadow-md); border: 1px solid rgba(212,175,55,.28); display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .hero-label { font-size: .82rem; color: rgba(255,255,255,.78); margin-bottom: 6px; }
+    .hero-balance { font-size: 1.9rem; font-weight: 800; }
+    .hero-sub { font-size: .74rem; color: var(--gold); margin-top: 6px; }
+    .hero-badge { width: 62px; height: 62px; border-radius: 50%; overflow: hidden; border: 2px solid var(--gold); flex-shrink: 0; }
+    .hero-badge img { width: 100%; height: 100%; object-fit: cover; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-card { background: var(--white); border-radius: 18px; padding: 14px 10px; text-align: center; box-shadow: var(--shadow-sm); border: 1px solid var(--border); }
+    .kpi-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--forest); color: var(--gold); margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; }
+    .kpi-title { font-size: .68rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: .9rem; font-weight: 800; color: var(--forest); }
+    .kpi-sub { font-size: .65rem; color: var(--muted); margin-top: 2px; }
+
+    .card { background: var(--white); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-sm); border: 1px solid var(--border); margin-bottom: 14px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+    .card-title { font-size: 1rem; font-weight: 700; color: var(--forest); }
+    .action-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .action-row:last-child { border-bottom: none; }
+    .row-icon { width: 40px; height: 40px; border-radius: 50%; background: var(--gold-soft); color: var(--gold-dark); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0; }
+    .row-text { flex: 1; }
+    .row-text strong { display: block; font-size: .92rem; }
+    .row-text span { font-size: .76rem; color: var(--muted); }
+    .row-chevron { color: var(--muted); font-size: 1.2rem; }
+
+    .member-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: #FAFBFA; border: 1px solid var(--border); margin-bottom: 10px; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .9rem; flex-shrink: 0; }
+    .member-info { flex: 1; min-width: 0; }
+    .member-name { font-size: .92rem; font-weight: 700; }
+    .member-meta { font-size: .74rem; color: var(--muted); margin-top: 2px; }
+    .member-penalty { font-size: .7rem; color: var(--crimson); font-weight: 700; margin-top: 2px; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+    .pill-paid { background: var(--emerald-bg); color: var(--emerald); }
+    .pill-pending { background: var(--amber-bg); color: var(--amber); }
+    .pill-overdue { background: var(--crimson-bg); color: var(--crimson); }
+    .pill-gold { background: var(--gold-soft); color: var(--gold-dark); }
+
+    .btn { width: 100%; padding: 13px 16px; border-radius: 14px; border: none; font-weight: 700; font-size: .9rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-primary { background: var(--forest); color: var(--white); }
+    .btn-gold { background: var(--gold); color: var(--forest); }
+    .btn-outline { background: var(--white); color: var(--forest); border: 1.5px solid var(--forest); }
+    .btn-danger { background: var(--crimson-bg); color: var(--crimson); border: 1px solid #F5C2C2; }
+    .btn-sm { width: auto; padding: 7px 12px; font-size: .76rem; border-radius: 10px; }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .form-control { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--border); font-size: .9rem; background: var(--white); color: var(--text); }
+
+    /* Timeline */
+    .timeline { position: relative; padding-left: 36px; }
+    .timeline::before { content: ""; position: absolute; left: 13px; top: 12px; bottom: 12px; width: 2px; background: var(--border); }
+    .timeline-item { position: relative; margin-bottom: 14px; }
+    .timeline-num { position: absolute; left: -36px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: #E2E7E4; color: var(--forest); font-weight: 800; font-size: .8rem; display: flex; align-items: center; justify-content: center; z-index: 2; }
+    .timeline-item.current .timeline-num { background: var(--gold); color: var(--forest); }
+    .timeline-item.paid .timeline-num { background: var(--emerald); color: var(--white); }
+    .timeline-card { background: var(--white); border-radius: 18px; padding: 14px; border: 1.5px solid var(--border); box-shadow: var(--shadow-sm); }
+    .timeline-item.current .timeline-card { border-color: var(--gold); background: #FFFEF8; }
+
+    /* Merry-Go-Round Game Modal */
+    .game-sheet { background: #0B3B24; color: var(--white); border-radius: 28px; padding: 20px 18px 28px; width: 100%; max-width: 480px; max-height: 94vh; overflow-y: auto; border: 1px solid rgba(212,175,55,.35); }
+    .game-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 12px 0; }
+    .game-stat { background: rgba(255,255,255,.07); border: 1px solid rgba(212,175,55,.25); border-radius: 16px; padding: 10px; }
+    .game-stat .lbl { font-size: .72rem; color: var(--gold); font-weight: 700; }
+    .game-stat .num { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .dots-row { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .dot-pip { width: 11px; height: 11px; border-radius: 50%; background: #F4DA78; }
+    .dot-pip.done { background: #0E8A56; }
+    .practice-bar { background: rgba(255,255,255,.07); border: 1px solid rgba(212,175,55,.25); border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .switch-ui { position: relative; width: 52px; height: 28px; background: #5C6F65; border-radius: 999px; cursor: pointer; transition: background .2s; flex-shrink: 0; }
+    .switch-ui.on { background: var(--emerald); }
+    .switch-knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
+    .switch-ui.on .switch-knob { transform: translateX(24px); }
+    .wheel-stage { position: relative; width: 290px; height: 290px; margin: 6px auto 16px; display: flex; align-items: center; justify-content: center; }
+    .wheel-pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); z-index: 10; width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; border-top: 34px solid #F4DA78; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+    #wheel-canvas { width: 280px; height: 280px; border-radius: 50%; border: 8px solid #C87D16; box-shadow: 0 12px 30px rgba(0,0,0,.4); transition: transform 3.8s cubic-bezier(.15,.85,.25,1); }
+    .wheel-hub { position: absolute; width: 54px; height: 54px; border-radius: 50%; background: #C87D16; border: 4px solid #F4DA78; display: flex; align-items: center; justify-content: center; z-index: 9; pointer-events: none; }
+    .wheel-hub-inner { width: 22px; height: 22px; border-radius: 50%; background: #0B3B24; }
+    .spin-cta { width: 100%; padding: 16px; border-radius: 999px; border: none; background: linear-gradient(180deg,#F4DA78,#D4AF37); color: #0B3B24; font-weight: 900; font-size: 1rem; cursor: pointer; box-shadow: 0 8px 20px rgba(212,175,55,.35); }
+
+    /* Charts & Nav */
+    .chart-box { position: relative; width: 100%; background: #FAFBFA; border-radius: 16px; padding: 12px; border: 1px solid var(--border); }
+    .chart-box canvas { width: 100%; height: auto; display: block; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; font-size: .74rem; color: var(--muted); }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .chip { padding: 6px 12px; border-radius: 999px; background: #EAEFEB; color: var(--forest); font-size: .74rem; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; }
+    .chip.active { background: var(--forest); color: var(--white); }
+    .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--white); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5,1fr); align-items: center; z-index: 100; box-shadow: 0 -6px 24px rgba(11,59,36,.08); }
+    .nav-btn { background: none; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: .68rem; font-weight: 600; cursor: pointer; height: 100%; }
+    .nav-btn.active { color: var(--forest); }
+    .fab-circle { width: 56px; height: 56px; border-radius: 50%; background: var(--forest); color: var(--gold); border: 4px solid var(--white); box-shadow: 0 8px 20px rgba(11,59,36,.32); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; transform: translateY(-16px); }
+    .fab-label { transform: translateY(-12px); color: var(--forest); font-weight: 700; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(7,30,19,.68); display: none; align-items: flex-end; justify-content: center; z-index: 500; }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background: var(--white); border-top-left-radius: 26px; border-top-right-radius: 26px; padding: 20px 18px 28px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-close { background: #F0F3F1; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
+    .notice-box { background: var(--gold-soft); border: 1px solid #EBD38A; border-radius: 14px; padding: 12px 14px; font-size: .78rem; color: #5E480A; line-height: 1.45; margin-bottom: 12px; }
+    .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: var(--forest); color: var(--white); padding: 10px 18px; border-radius: 999px; font-size: .82rem; font-weight: 600; z-index: 10000; display: none; }
+    .admin-only, .admin-only-block { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+    body.is-admin .admin-only-block { display: block !important; }
+    .constitution-article { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .constitution-article h4 { color: var(--forest); font-size: .88rem; margin-bottom: 3px; }
+    .constitution-article p { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+    .readonly-banner { background: #EDF2EF; color: var(--forest); border-radius: 12px; padding: 8px 12px; font-size: .75rem; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+    body.is-admin .readonly-banner { background: var(--gold-soft); color: #5E480A; }
+  </style>
+</head>
+<body>
+  <!-- Splash -->
+  <div id="splash-overlay">
+    <div id="splash-1" class="splash-stage active">
+      <div class="scripture-card">
+        <p>“Two are better than one, because they have a good reward for their labor. For if they fall, one will lift up his companion. But woe to him who is alone when he falls, for he has no one to help him up.”</p>
+        <div class="scripture-ref">— Ecclesiastes 4:9–10 (NKJV)</div>
+      </div>
+    </div>
+    <div id="splash-2" class="splash-stage">
+      <div class="emblem-wrap">
+        <img id="splash-coin" class="emblem-coin" src="./assets/logo-coin.jpg" alt="The Pinnacle Group — The Big Five Coin" />
+        <div class="matte-mask" id="splash-matte"></div>
+      </div>
+      <div style="font-size:.92rem;color:var(--gold);letter-spacing:1.2px;font-weight:700;">THE PINNACLE GROUP · THE BIG FIVE</div>
+    </div>
+    <div id="splash-3" class="splash-stage">
+      <div class="welcome-card">
+        <img src="./assets/logo-coin.jpg" alt="Logo" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);margin:0 auto;" />
+        <h2>Welcome to The Pinnacle Group — Self Help</h2>
+        <p>Transparency, Unity &amp; Growth</p>
+        <button class="btn btn-primary" onclick="finishSplash()">Continue to App</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand-block">
+          <img class="mini-coin" src="./assets/logo-coin.jpg" alt="TPG Coin" />
+          <div>
+            <div class="brand-title">THE PINNACLE GROUP</div>
+            <div class="brand-sub">SELF HELP · Merry-go-round</div>
+          </div>
+        </div>
+        <button id="admin-toggle-btn" class="admin-pill" onclick="openAdminModal()">
+          <span id="admin-icon">🔒</span><span id="admin-label">Member View</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- HOME -->
+      <section id="tab-home" class="tab-pane active">
+        <div class="hero-card">
+          <div>
+            <div class="hero-label">Account balance / Group Pool</div>
+            <div class="hero-balance" id="hero-balance">KES 0</div>
+            <div class="hero-sub" id="hero-cycle-info">Cycle 1 · Pot: KES 25,000</div>
+          </div>
+          <div class="hero-badge"><img src="./assets/logo-coin.jpg" alt="Coin" /></div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-icon">👥</div><div class="kpi-title">Members</div><div class="kpi-val" id="kpi-members">5</div><div class="kpi-sub">Active</div></div>
+          <div class="kpi-card"><div class="kpi-icon">💰</div><div class="kpi-title">Total contributed</div><div class="kpi-val" id="kpi-total">KES 0</div><div class="kpi-sub">All time</div></div>
+          <div class="kpi-card"><div class="kpi-icon">📈</div><div class="kpi-title">Latest payment</div><div class="kpi-val" id="kpi-month">KES 0</div><div class="kpi-sub" id="kpi-pending">5 pending</div></div>
+        </div>
+        <div class="readonly-banner">
+          <span id="mode-status-text">👁️ Read-Only Member Mode</span>
+          <button class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:.7rem;" onclick="openAdminModal()" id="banner-lock-btn">Unlock Admin</button>
+        </div>
+        <div class="card">
+          <div class="action-row" onclick="openWheelGame()"><div class="row-icon">🎡</div><div class="row-text"><strong>Merry-Go-Round Draw Game</strong><span>Interactive spin wheel, practice &amp; official draw</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="switchTab('activity')"><div class="row-icon">📊</div><div class="row-text"><strong>Statements &amp; Analytics</strong><span>View 3D pie chart, graph &amp; audit log</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="switchTab('pay')"><div class="row-icon">💳</div><div class="row-text"><strong>Contributions</strong><span>Submit or verify M-Pesa / Airtel SMS</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openModal('modal-bearers')"><div class="row-icon">🏛️</div><div class="row-text"><strong>Office bearers</strong><span>Simon Ndichu (Sec) · Joseph Githinji (Treas)</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openModal('modal-constitution')"><div class="row-icon">📜</div><div class="row-text"><strong>Constitution &amp; Rules</strong><span>All 8 official articles &amp; penalty rules</span></div><div class="row-chevron">›</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Active Member Roster</div>
+            <button class="btn btn-sm btn-primary admin-only" onclick="openAddMemberModal()">+ Add Member</button>
+          </div>
+          <div id="home-roster"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+            <button class="btn btn-primary" onclick="shareWhatsApp('treasurer')">💬 Quick Share to Treasurer on WhatsApp</button>
+            <button class="btn btn-outline" onclick="shareWhatsApp('group')">📢 Share Status to Group</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUEUE -->
+      <section id="tab-queue" class="tab-pane">
+        <div class="hero-card" style="padding:18px;">
+          <div>
+            <div class="hero-label">Merry-Go-Round Draw</div>
+            <div class="hero-balance" style="font-size:1.45rem;" id="queue-pot-display">Pot: KES 25,000</div>
+            <div class="hero-sub" id="queue-active-count">5 active members in this cycle</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-gold btn-sm" onclick="openWheelGame()">🎡 Draw Game</button>
+            <button class="btn btn-outline btn-sm admin-only" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.4);" onclick="openSwapModal()">⇄ Swap</button>
+          </div>
+        </div>
+        <div class="notice-box"><strong>Article 5 Rule:</strong> Payouts are disbursed on the <strong>5th of each month</strong>. Unpaid contributions or accrued KES 100/day penalties are automatically deducted before disbursement.</div>
+        <div id="queue-timeline" class="timeline"></div>
+      </section>
+
+      <!-- PAY -->
+      <section id="tab-pay" class="tab-pane">
+        <div class="card">
+          <div class="card-header"><div class="card-title">M-Pesa / Airtel SMS Parser</div><span class="pill pill-gold">All Members</span></div>
+          <div class="form-group"><textarea id="sms-input" class="form-control" rows="4" placeholder="Paste M-Pesa or Airtel Money SMS for Treasurer review..."></textarea></div>
+          <button class="btn btn-primary" onclick="submitSms()">Parse &amp; Submit SMS for Verification</button>
+        </div>
+        <div class="card admin-only-block">
+          <div class="card-header"><div class="card-title">Manual Payment Entry</div><span class="pill pill-paid">Official Only</span></div>
+          <div class="form-group"><label>Select Member</label><select id="manual-member" class="form-control"></select></div>
+          <div class="form-group"><label>Amount (KES)</label><input type="number" id="manual-amount" class="form-control" value="5000" min="1" /></div>
+          <div class="form-group"><label>Reference / Channel</label><input type="text" id="manual-ref" class="form-control" placeholder="e.g., M-Pesa Cash / Ref Code" /></div>
+          <button class="btn btn-gold" onclick="recordManualPayment()">Verify &amp; Record Payment</button>
+        </div>
+        <div class="card"><div class="card-header"><div class="card-title">Due &amp; Penalty Status (10th Rule)</div></div><div id="pay-member-list"></div></div>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section id="tab-activity" class="tab-pane">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Fund Distribution (3D Style)</div><span class="pill pill-gold">Live</span></div>
+          <div class="chart-box">
+            <canvas id="pie3d-canvas" width="380" height="230"></canvas>
+            <div id="pie-tooltip" style="font-size:.75rem;color:var(--forest);text-align:center;font-weight:700;margin-top:6px;">Tap to inspect totals</div>
+            <div id="pie-legend" class="chart-legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Cashflow &amp; Member Activity</div></div>
+          <div class="chart-box">
+            <canvas id="barline-canvas" width="380" height="210"></canvas>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#0B3B24"></i>Collected</span>
+              <span><i class="legend-dot" style="background:#D4AF37"></i>Expected</span>
+              <span><i class="legend-dot" style="background:#C53030"></i>Penalties</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="exportExcel()">📊 Excel (.xlsx)</button>
+            <button class="btn btn-outline btn-sm" style="flex:1;" onclick="exportPDF()">📄 PDF Statement</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Audit Log &amp; SMS Queue</div></div>
+          <div class="chip-row" id="audit-filters">
+            <button class="chip active" data-filter="ALL" onclick="setAuditFilter('ALL',this)">All</button>
+            <button class="chip" data-filter="SMS AWAITING" onclick="setAuditFilter('SMS AWAITING',this)">SMS Awaiting</button>
+            <button class="chip" data-filter="PAYMENT VERIFIED" onclick="setAuditFilter('PAYMENT VERIFIED',this)">Verified</button>
+            <button class="chip" data-filter="MEMBER ADDED" onclick="setAuditFilter('MEMBER ADDED',this)">Members</button>
+            <button class="chip" data-filter="PAYOUT" onclick="setAuditFilter('PAYOUT',this)">Payouts</button>
+            <button class="chip" data-filter="TURN SWAP" onclick="setAuditFilter('TURN SWAP',this)">Swaps</button>
+            <button class="chip" data-filter="REJECTION" onclick="setAuditFilter('REJECTION',this)">Rejected</button>
+          </div>
+          <div id="audit-log-list"></div>
+        </div>
+      </section>
+
+      <!-- MORE -->
+      <section id="tab-more" class="tab-pane">
+        <div class="card">
+          <div class="action-row admin-only" style="display:flex;width:100%;" onclick="openAddMemberModal()"><div class="row-icon">➕</div><div class="row-text"><strong>Add / Register Member</strong><span>Immediately syncs to Home &amp; Queue</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openWheelGame()"><div class="row-icon">🎡</div><div class="row-text"><strong>Merry-Go-Round Draw Game</strong><span>Spin wheel &amp; official draw</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openModal('modal-bearers')"><div class="row-icon">👔</div><div class="row-text"><strong>Office Bearers</strong><span>Simon Ndichu &amp; Joseph Githinji</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openModal('modal-constitution')"><div class="row-icon">⚖️</div><div class="row-text"><strong>Constitution &amp; Terms</strong><span>8 Official Chama Articles</span></div><div class="row-chevron">›</div></div>
+          <div class="action-row" onclick="openAdminModal()"><div class="row-icon">🔐</div><div class="row-text"><strong>Official Admin Lock / PIN</strong><span>Switch Member &amp; Official mode</span></div><div class="row-chevron">›</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Encrypted Backup &amp; Reports 🔒</div></div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-primary" onclick="exportExcel()">📊 Export Excel Workbook (.xlsx)</button>
+            <button class="btn btn-outline" onclick="exportPDF()">📄 Export Branded PDF Statement</button>
+            <button class="btn btn-gold" onclick="exportEncryptedBackup()">🔒 Export Encrypted JSON Backup</button>
+            <button class="btn btn-outline" onclick="shareReadOnlySnapshot()">📤 Share Read-Only Snapshot</button>
+            <label class="btn btn-outline admin-only" style="cursor:pointer;">📥 Restore from Encrypted Backup<input type="file" accept=".json" style="display:none;" onchange="restoreEncryptedBackup(event)" /></label>
+          </div>
+        </div>
+        <div class="notice-box"><strong>Your data stays on this phone</strong><br/>Nothing syncs automatically between phones. Joseph Githinji's phone holds the official ledger. Members can open the encrypted snapshots he shares on WhatsApp.</div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span><span>Home</span></button>
+      <button class="nav-btn" data-tab="queue" onclick="switchTab('queue')"><span class="ico">👥</span><span>Queue</span></button>
+      <button class="nav-btn" data-tab="pay" onclick="switchTab('pay')"><div class="fab-circle">💳</div><span class="fab-label">Pay</span></button>
+      <button class="nav-btn" data-tab="activity" onclick="switchTab('activity')"><span class="ico">📊</span><span>Activity</span></button>
+      <button class="nav-btn" data-tab="more" onclick="switchTab('more')"><span class="ico">☰</span><span>More</span></button>
+    </nav>
+  </div>
+
+  <!-- MERRY-GO-ROUND DRAW WHEEL GAME MODAL -->
+  <div id="modal-game" class="modal-backdrop">
+    <div class="game-sheet">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="modal-close" style="background:rgba(255,255,255,.14);color:#fff;" onclick="closeModal('modal-game')">←</button>
+        <div>
+          <div style="font-size:1.15rem;font-weight:800;">Merry-Go-Round Draw</div>
+          <div id="game-cycle-label" style="font-size:.78rem;color:var(--gold);">Cycle 1 · Round 1</div>
+        </div>
+      </div>
+
+      <div class="game-stats">
+        <div class="game-stat"><div class="lbl">Won</div><div class="num" id="game-won">0 / 5</div></div>
+        <div class="game-stat"><div class="lbl">Failed</div><div class="num" id="game-failed">0</div></div>
+        <div class="game-stat"><div class="lbl">Remaining</div><div class="num" id="game-rem-text">5 left</div><div id="game-dots" class="dots-row"></div></div>
+      </div>
+
+      <div class="practice-bar">
+        <div>
+          <div style="font-weight:800;font-size:.9rem;">Practice Spin</div>
+          <div id="practice-sub" style="font-size:.75rem;color:rgba(255,255,255,.78);">Off: the next spin is official.</div>
+        </div>
+        <div id="practice-switch" class="switch-ui" onclick="togglePracticeSpin()"><div class="switch-knob"></div></div>
+      </div>
+
+      <div class="wheel-stage">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheel-canvas" width="280" height="280"></canvas>
+        <div class="wheel-hub"><div class="wheel-hub-inner"></div></div>
+      </div>
+
+      <div id="wheel-result" style="text-align:center;font-size:.9rem;color:#FFF2B8;font-weight:700;min-height:24px;margin-bottom:10px;"></div>
+      <button id="spin-official-btn" class="spin-cta" onclick="spinWheelGame()">Spin for official draw (fingerprint)</button>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="modal-admin" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Official Admin Access</h3><button class="modal-close" onclick="closeModal('modal-admin')">×</button></div><div id="admin-unlocked-view" style="display:none;"><div class="notice-box" id="admin-active-info"></div><div class="form-group"><label>Change PIN</label><input type="password" id="new-pin-input" class="form-control" /></div><button class="btn btn-outline" style="margin-bottom:8px;" onclick="changeOfficialPin()">Update PIN</button><button class="btn btn-danger" onclick="lockAdmin()">🔒 Lock</button></div><div id="admin-locked-view"><div class="form-group"><label>Role</label><select id="admin-role-select" class="form-control"><option value="SECRETARY">Simon Ndichu — Secretary (PIN: 1234)</option><option value="TREASURER">Joseph Githinji — Treasurer (PIN: 5678)</option><option value="ADMIN">Group Admin (PIN: 9999)</option></select></div><div class="form-group"><label>PIN</label><input type="password" id="admin-pin-input" class="form-control" inputmode="numeric" /></div><button class="btn btn-primary" onclick="unlockAdmin()">Unlock Official Mode</button></div></div></div>
+
+  <!-- Add Member Modal -->
+  <div id="modal-add-member" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Register New Member</h3><button class="modal-close" onclick="closeModal('modal-add-member')">×</button></div><div class="form-group"><label>Full Name</label><input type="text" id="new-mem-name" class="form-control" placeholder="e.g., Annette Njogu" /></div><div class="form-group"><label>Phone (+254...)</label><input type="tel" id="new-mem-phone" class="form-control" placeholder="+254 7XX XXX XXX" /></div><div class="form-group"><label>Role</label><select id="new-mem-role" class="form-control"><option value="Member">Member</option><option value="Treasurer">Treasurer</option><option value="Secretary">Secretary</option><option value="Admin">Admin</option></select></div><button class="btn btn-primary" onclick="addNewMember()">Add &amp; Sync Queue</button></div></div>
+
+  <!-- Payout / Swap / Bearers / Constitution -->
+  <div id="modal-payout" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Confirm Payout</h3><button class="modal-close" onclick="closeModal('modal-payout')">×</button></div><div id="payout-summary"></div><button class="btn btn-primary" onclick="executePayout()">Confirm &amp; Disburse Net Payout</button></div></div>
+  <div id="modal-swap" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Swap Turns</h3><button class="modal-close" onclick="closeModal('modal-swap')">×</button></div><div class="form-group"><label>First</label><select id="swap-a" class="form-control"></select></div><div class="form-group"><label>Second</label><select id="swap-b" class="form-control"></select></div><button class="btn btn-gold" onclick="executeSwap()">Approve &amp; Swap</button></div></div>
+  <div id="modal-bearers" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Office Bearers</h3><button class="modal-close" onclick="closeModal('modal-bearers')">×</button></div><div class="member-row"><div class="avatar" style="background:#E6F0FA;color:#1D4E89;">SN</div><div class="member-info"><div class="member-name">Simon Ndichu (Secretary)</div><div class="member-meta">+254743818592 · Registration, records &amp; minutes</div></div></div><div class="member-row"><div class="avatar" style="background:#E6F6EE;color:#0E8A56;">JG</div><div class="member-info"><div class="member-name">Joseph Githinji (Treasurer)</div><div class="member-meta">+254 746 128860 · Official ledger &amp; payouts</div></div></div></div></div>
+  <div id="modal-constitution" class="modal-backdrop"><div class="modal-sheet"><div class="modal-head"><h3>Constitution &amp; Terms</h3><button class="modal-close" onclick="closeModal('modal-constitution')">×</button></div><div class="constitution-article"><h4>1. Leadership</h4><p>Secretary: Simon Ndichu. Treasurer: Joseph Githinji.</p></div><div class="constitution-article"><h4>2. Membership</h4><p>18+, vetted, immediate roster &amp; next queue slot.</p></div><div class="constitution-article"><h4>3. Contributions</h4><p>KES 5,000 due on or before the 10th at 11:59 PM.</p></div><div class="constitution-article"><h4>4. Penalties</h4><p>KES 100/day late fine; 24-hr waiver rule; 5-month default suspension review.</p></div><div class="constitution-article"><h4>5. Payouts</h4><p>Disbursed on the 5th; arrears/penalties deducted automatically.</p></div><div class="constitution-article"><h4>6. Communication</h4><p>48-hr notice; confidentiality &amp; encrypted backups.</p></div><div class="constitution-article"><h4>7. Exit</h4><p>30 days' written notice at cycle end.</p></div><div class="constitution-article" style="border:none;"><h4>8. Amendments</h4><p>2/3 approval of active members.</p></div></div></div>
+
+  <script>
+    const STORAGE_KEY='pinnacle_chama_v7_state', MONTHLY_DUE=5000, DAILY_PENALTY=100;
+    const AVATAR_COLORS=[['#FCE7F3','#9D174D'],['#E0F2FE','#075985'],['#FFEDD5','#9A3412'],['#EDE9FE','#5B21B6'],['#DCFCE7','#166534'],['#FEF3C7','#92400E']];
+    const MONTH_NAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const WHEEL_COLORS=['#E7B827','#0D7A4C','#E7B827','#0D7A4C','#FAF5E4'];
+
+    function defaultState(){
+      return{
+        cycle:1, round:1, failedSpins:0,
+        pins:{SECRETARY:'1234',TREASURER:'5678',ADMIN:'9999'},
+        members:[
+          {id:'m1',name:'Joseph Githinji',role:'Treasurer',phone:'+254 746 128860',queuePos:1,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false},
+          {id:'m2',name:'Naomi Njeri',role:'Member',phone:'+254 746 266225',queuePos:2,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false},
+          {id:'m3',name:'Grace Kirumba',role:'Member',phone:'+254 701 338984',queuePos:3,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false},
+          {id:'m4',name:'Annete Njogu',role:'Member',phone:'+254 111 407147',queuePos:4,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false},
+          {id:'m5',name:'Simon Ndichu',role:'Secretary',phone:'+254743818592',queuePos:5,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false}
+        ],
+        payouts:[], penaltiesCollected:0,
+        auditLog:[
+          {id:'a1',type:'SMS AWAITING',text:'KES 60 from AIRTEL MONEY - Lucia Gathogo 106027162 ULNO67C3S0',reason:'Unrecognised sender',amount:60,time:'23 Dec 2026, 08:44',official:''},
+          {id:'a2',type:'SMS AWAITING',text:'KES 10,000 from saline odero ULM076DSC6',reason:'Unrecognised sender',amount:10000,time:'22 Dec 2026, 20:41',official:''},
+          {id:'a3',type:'REJECTION',text:'Rejected KES 300 ULM0X6PO2T from PAULINE NDICHU',reason:'not a chama',amount:300,time:'22 Dec 2026, 18:27',official:'Joseph Githinji — Treasurer'}
+        ]
+      };
+    }
+
+    let state=(()=>{try{const r=localStorage.getItem(STORAGE_KEY);if(r)return JSON.parse(r);}catch(e){}const i=defaultState();localStorage.setItem(STORAGE_KEY,JSON.stringify(i));return i;})();
+    let currentOfficial=null,auditFilter='ALL',payoutTargetId=null,practiceSpin=false,wheelDeg=0,spinning=false;
+    function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));renderAll();}
+    const fmtKES=n=>'KES '+Number(n||0).toLocaleString('en-KE');
+    const initials=n=>n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+    const firstName=n=>n.split(' ')[0];
+    function nowStamp(){const d=new Date();return`${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+    const daysLateForCurrentMonth=()=>{const t=new Date();return t.getDate()>10?t.getDate()-10:0;};
+    const memberPenalty=m=>(m.paidThisMonth>=MONTHLY_DUE||m.waiver)?0:daysLateForCurrentMonth()*DAILY_PENALTY;
+    const memberBalanceDue=m=>Math.max(0,MONTHLY_DUE-m.paidThisMonth)+memberPenalty(m);
+    const scheduledDateForSlot=pos=>{const d=new Date(2027,pos-1,5);return`5 ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;};
+    function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>el.style.display='none',2600);}
+    function addLog(type,text,reason='',amount=0){state.auditLog.unshift({id:'l_'+Date.now()+Math.random().toString(36).slice(2,5),type,text,reason,amount,time:nowStamp(),official:currentOfficial?currentOfficial.label:''});}
+
+    function startSplash(){setTimeout(()=>{document.getElementById('splash-1').classList.remove('active');document.getElementById('splash-2').classList.add('active');document.getElementById('splash-coin').classList.add('animate-spin-matte');document.getElementById('splash-matte').classList.add('animate-matte');setTimeout(()=>{document.getElementById('splash-2').classList.remove('active');document.getElementById('splash-3').classList.add('active');setTimeout(finishSplash,2500);},2500);},2200);}
+    function finishSplash(){document.getElementById('splash-overlay').classList.add('hidden');}
+    function switchTab(name){document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));if(name==='activity')setTimeout(()=>{draw3DPieChart();drawBarLineChart();},60);window.scrollTo({top:0,behavior:'smooth'});}
+    function openModal(id){document.getElementById(id).classList.add('open');}
+    function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+    function openAdminModal(){const u=!!currentOfficial;document.getElementById('admin-unlocked-view').style.display=u?'block':'none';document.getElementById('admin-locked-view').style.display=u?'none':'block';if(u)document.getElementById('admin-active-info').innerHTML=`<strong>Unlocked:</strong> ${currentOfficial.label}`;openModal('modal-admin');}
+    function unlockAdmin(){const role=document.getElementById('admin-role-select').value,pin=document.getElementById('admin-pin-input').value.trim();if(pin!==state.pins[role])return toast('❌ Incorrect PIN');const labels={SECRETARY:'Simon Ndichu — Secretary',TREASURER:'Joseph Githinji — Treasurer',ADMIN:'Group Admin'};currentOfficial={role,label:labels[role]};document.body.classList.add('is-admin');document.getElementById('admin-pin-input').value='';closeModal('modal-admin');updateAdminUI();toast('🔓 Unlocked: '+currentOfficial.label);}
+    function lockAdmin(){currentOfficial=null;document.body.classList.remove('is-admin');closeModal('modal-admin');updateAdminUI();toast('🔒 Locked');}
+    function changeOfficialPin(){if(!currentOfficial)return;const np=document.getElementById('new-pin-input').value.trim();if(np.length<4)return toast('Min 4 chars');state.pins[currentOfficial.role]=np;document.getElementById('new-pin-input').value='';saveState();toast('✅ PIN updated');}
+    function updateAdminUI(){const p=document.getElementById('admin-toggle-btn');if(currentOfficial){p.classList.add('unlocked');document.getElementById('admin-icon').textContent='🔓';document.getElementById('admin-label').textContent=currentOfficial.role;document.getElementById('mode-status-text').textContent='✍️ '+currentOfficial.label;document.getElementById('banner-lock-btn').textContent='Lock';}else{p.classList.remove('unlocked');document.getElementById('admin-icon').textContent='🔒';document.getElementById('admin-label').textContent='Member View';document.getElementById('mode-status-text').textContent='👁️ Read-Only Member Mode';document.getElementById('banner-lock-btn').textContent='Unlock Admin';}renderAll();}
+
+    function openAddMemberModal(){if(!currentOfficial)return openAdminModal();openModal('modal-add-member');}
+    function addNewMember(){if(!currentOfficial)return;const name=document.getElementById('new-mem-name').value.trim(),phone=document.getElementById('new-mem-phone').value.trim()||'Not provided',role=document.getElementById('new-mem-role').value;if(!name)return toast('Enter full name');const nextPos=state.members.length+1;state.members.push({id:'m_'+Date.now(),name,role,phone,queuePos:nextPos,paidThisMonth:0,totalContributed:0,missedMonths:0,waiver:false,payoutDone:false});addLog('MEMBER ADDED',`${name} (${role}, ${phone}) added at Queue #${nextPos}`);document.getElementById('new-mem-name').value='';document.getElementById('new-mem-phone').value='';closeModal('modal-add-member');saveState();toast(`✅ ${name} added at #${nextPos}`);}
+    function removeMember(id){if(!currentOfficial)return openAdminModal();if(state.members.length<=2)return toast('Keep at least 2 members');const m=state.members.find(x=>x.id===id);if(!m)return;state.members=state.members.filter(x=>x.id!==id).sort((a,b)=>a.queuePos-b.queuePos).map((x,i)=>({...x,queuePos:i+1}));addLog('MEMBER REMOVED',`Removed ${m.name} from roster & queue`);saveState();toast('Removed '+m.name);}
+    function toggleWaiver(id){if(!currentOfficial)return openAdminModal();const m=state.members.find(x=>x.id===id);if(!m)return;m.waiver=!m.waiver;addLog('WAIVER',`${m.name}: waiver ${m.waiver?'granted':'removed'}`);saveState();}
+
+    /* MERRY-GO-ROUND DRAW WHEEL GAME */
+    function openWheelGame(){drawWheelCanvas();updateGameHUD();document.getElementById('wheel-result').textContent='';openModal('modal-game');}
+    function togglePracticeSpin(){practiceSpin=!practiceSpin;document.getElementById('practice-switch').classList.toggle('on',practiceSpin);document.getElementById('practice-sub').textContent=practiceSpin?'On: test spin only (no ledger changes).':'Off: the next spin is official.';document.getElementById('spin-official-btn').textContent=practiceSpin?'Spin practice wheel':'Spin for official draw (fingerprint)';}
+    function getRemainingPool(){return state.members.slice().sort((a,b)=>a.queuePos-b.queuePos).filter(m=>!m.payoutDone);}
+    function updateGameHUD(){
+      const total=state.members.length,remPool=getRemainingPool(),won=total-remPool.length;
+      document.getElementById('game-cycle-label').textContent=`Cycle ${state.cycle} · Round ${state.round}`;
+      document.getElementById('game-won').textContent=`${won} / ${total}`;
+      document.getElementById('game-failed').textContent=state.failedSpins;
+      document.getElementById('game-rem-text').textContent=`${remPool.length} left`;
+      document.getElementById('game-dots').innerHTML=state.members.map(m=>`<span class="dot-pip ${m.payoutDone?'done':''}"></span>`).join('');
+    }
+    function drawWheelCanvas(){
+      const c=document.getElementById('wheel-canvas');if(!c)return;
+      const ctx=c.getContext('2d'),cx=c.width/2,cy=c.height/2,r=cx-2;
+      ctx.clearRect(0,0,c.width,c.height);
+      const pool=getRemainingPool();
+      const slices=pool.length?pool:state.members;
+      const arc=(Math.PI*2)/slices.length;
+      slices.forEach((m,i)=>{
+        const st=i*arc,en=st+arc;
+        ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,st,en);ctx.closePath();
+        ctx.fillStyle=WHEEL_COLORS[i%WHEEL_COLORS.length];ctx.fill();
+        ctx.strokeStyle='#C87D16';ctx.lineWidth=2;ctx.stroke();
+        ctx.save();ctx.translate(cx,cy);ctx.rotate(st+arc/2);
+        ctx.fillStyle=(i%WHEEL_COLORS.length===4)?'#0B3B24':(i%WHEEL_COLORS.length===0?'#0B3B24':'#FFFFFF');
+        ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(firstName(m.name),r*0.62,0);ctx.restore();
+      });
+    }
+    function spinWheelGame(){
+      if(spinning)return;
+      const pool=getRemainingPool();
+      if(!pool.length)return toast('All members have won this cycle!');
+      if(!practiceSpin && !currentOfficial){openAdminModal();return toast('Unlock as Secretary, Treasurer, or Admin for official draw');}
+      spinning=true;
+      const idx=Math.floor(Math.random()*pool.length);
+      const winner=pool[idx];
+      const sliceDeg=360/pool.length;
+      const targetAngle=270-(idx*sliceDeg+sliceDeg/2);
+      wheelDeg+=360*6+((targetAngle-wheelDeg)%360+360)%360;
+      const canvas=document.getElementById('wheel-canvas');
+      canvas.style.transform=`rotate(${wheelDeg}deg)`;
+      document.getElementById('wheel-result').textContent='Spinning the Big Five wheel...';
+      setTimeout(()=>{
+        spinning=false;
+        if(practiceSpin){
+          document.getElementById('wheel-result').textContent=`Practice Result: ${winner.name} (no ledger change)`;
+        }else{
+          // Move winner to next unpaid slot
+          const minPos=Math.min(...pool.map(x=>x.queuePos));
+          const other=state.members.find(x=>x.queuePos===minPos);
+          if(other){const tmp=winner.queuePos;winner.queuePos=other.queuePos;other.queuePos=tmp;}
+          state.round+=1;
+          addLog('TURN SWAP',`Official Draw selected ${winner.name} for next payout slot`);
+          document.getElementById('wheel-result').textContent=`🏆 Official Draw: ${winner.name} (${winner.phone})`;
+          saveState();
+          updateGameHUD();
+          drawWheelCanvas();
+        }
+      },3900);
+    }
+
+    function submitSms(){const text=document.getElementById('sms-input').value.trim();if(!text)return toast('Paste SMS');const match=text.match(/(?:KES|Ksh)\s*([\d,]+(?:\.\d{1,2})?)/i);const amt=match?parseFloat(match[1].replace(/,/g,'')):0;addLog('SMS AWAITING',text.slice(0,140),'Awaiting verification',amt);document.getElementById('sms-input').value='';saveState();toast('📨 SMS queued');}
+    function recordManualPayment(){if(!currentOfficial)return;const id=document.getElementById('manual-member').value,amt=parseFloat(document.getElementById('manual-amount').value),ref=document.getElementById('manual-ref').value.trim()||'Manual';const m=state.members.find(x=>x.id===id);if(!m||!amt)return;const pen=memberPenalty(m);if(pen>0)state.penaltiesCollected+=Math.min(pen,amt);m.paidThisMonth+=amt;m.totalContributed+=amt;addLog('PAYMENT VERIFIED',`${m.name} paid ${fmtKES(amt)}`,ref,amt);document.getElementById('manual-ref').value='';saveState();toast('✅ Recorded');}
+    function approveSms(id){if(!currentOfficial)return openAdminModal();const item=state.auditLog.find(x=>x.id===id);if(!item)return;const pick=prompt('Match to member #:
+'+state.members.map((m,i)=>`${i+1}: ${m.name}`).join('
+'));const idx=parseInt(pick,10)-1;if(isNaN(idx)||!state.members[idx])return;const m=state.members[idx],amt=item.amount||MONTHLY_DUE;m.paidThisMonth+=amt;m.totalContributed+=amt;item.type='PAYMENT VERIFIED';item.official=currentOfficial.label;saveState();toast('✅ Matched');}
+    function rejectSms(id){if(!currentOfficial)return openAdminModal();const item=state.auditLog.find(x=>x.id===id);if(!item)return;item.type='REJECTION';item.official=currentOfficial.label;saveState();toast('Rejected');}
+    function openPayoutModal(id){if(!currentOfficial)return openAdminModal();payoutTargetId=id;const m=state.members.find(x=>x.id===id),pot=state.members.length*MONTHLY_DUE,arr=Math.max(0,MONTHLY_DUE-m.paidThisMonth),pen=memberPenalty(m),net=Math.max(0,pot-arr-pen);document.getElementById('payout-summary').innerHTML=`<div class="notice-box"><strong>${m.name} (#${m.queuePos})</strong><br/>Gross: ${fmtKES(pot)} · Arrears: -${fmtKES(arr)} · Penalty: -${fmtKES(pen)}<br/><strong>Net: ${fmtKES(net)}</strong></div>`;openModal('modal-payout');}
+    function executePayout(){if(!currentOfficial||!payoutTargetId)return;const m=state.members.find(x=>x.id===payoutTargetId),pot=state.members.length*MONTHLY_DUE,arr=Math.max(0,MONTHLY_DUE-m.paidThisMonth),pen=memberPenalty(m),net=Math.max(0,pot-arr-pen);m.payoutDone=true;if(arr>0){m.paidThisMonth=MONTHLY_DUE;m.totalContributed+=arr;}if(pen>0)state.penaltiesCollected+=pen;state.payouts.push({member:m.name,gross:pot,deducted:arr+pen,net,date:nowStamp()});addLog('PAYOUT',`Disbursed ${fmtKES(net)} to ${m.name}`,'',net);closeModal('modal-payout');saveState();toast('🎉 Payout confirmed');}
+    function openSwapModal(){if(!currentOfficial)return openAdminModal();const o=state.members.map(m=>`<option value="${m.id}">#${m.queuePos} ${m.name}</option>`).join('');document.getElementById('swap-a').innerHTML=o;document.getElementById('swap-b').innerHTML=o;openModal('modal-swap');}
+    function executeSwap(){const a=state.members.find(m=>m.id===document.getElementById('swap-a').value),b=state.members.find(m=>m.id===document.getElementById('swap-b').value);if(!a||!b||a.id===b.id)return;const t=a.queuePos;a.queuePos=b.queuePos;b.queuePos=t;addLog('TURN SWAP',`Swapped ${a.name} ⇄ ${b.name}`);closeModal('modal-swap');saveState();}
+
+    function renderAll(){
+      const pot=state.members.length*MONTHLY_DUE,tot=state.members.reduce((s,m)=>s+m.totalContributed,0),mo=state.members.reduce((s,m)=>s+m.paidThisMonth,0),pay=state.payouts.reduce((s,p)=>s+p.net,0),pend=state.members.filter(m=>m.paidThisMonth<MONTHLY_DUE).length;
+      document.getElementById('hero-balance').textContent=fmtKES(Math.max(0,tot+state.penaltiesCollected-pay));
+      document.getElementById('hero-cycle-info').textContent=`Cycle ${state.cycle} · Pot: ${fmtKES(pot)}`;
+      document.getElementById('kpi-members').textContent=state.members.length;
+      document.getElementById('kpi-total').textContent=fmtKES(tot);
+      document.getElementById('kpi-month').textContent=fmtKES(mo);
+      document.getElementById('kpi-pending').textContent=`${pend} pending`;
+
+      const roster=state.members.slice().sort((a,b)=>a.queuePos-b.queuePos).map((m,i)=>{
+        const[bg,fg]=AVATAR_COLORS[i%AVATAR_COLORS.length],pen=memberPenalty(m),due=memberBalanceDue(m),paid=m.paidThisMonth>=MONTHLY_DUE;
+        const pill=paid?'<span class="pill pill-paid">✓ Paid</span>':pen>0?'<span class="pill pill-overdue">Overdue</span>':'<span class="pill pill-pending">Pending</span>';
+        return`<div class="member-row"><div class="avatar" style="background:${bg};color:${fg};">${initials(m.name)}</div><div class="member-info"><div class="member-name">${m.name} <small style="color:var(--forest);">(${m.role})</small></div><div class="member-meta">${m.phone} · ${paid?'Paid '+fmtKES(m.paidThisMonth):'Due '+fmtKES(due)} · #${m.queuePos}</div>${pen>0?`<div class="member-penalty">Penalty: ${fmtKES(pen)}</div>`:''}</div><div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end;">${pill}<div style="display:flex;gap:4px;"><button class="btn btn-sm btn-outline admin-only" style="padding:2px 6px;font-size:.62rem;" onclick="toggleWaiver('${m.id}')">${m.waiver?'Unwaive':'Waive'}</button><button class="btn btn-sm btn-danger admin-only" style="padding:2px 6px;font-size:.62rem;" onclick="removeMember('${m.id}')">×</button></div></div></div>`;
+      }).join('');
+      document.getElementById('home-roster').innerHTML=roster;
+      document.getElementById('pay-member-list').innerHTML=roster;
+      document.getElementById('manual-member').innerHTML=state.members.map(m=>`<option value="${m.id}">${m.name} (#${m.queuePos})</option>`).join('');
+
+      document.getElementById('queue-pot-display').textContent=`Pot: ${fmtKES(pot)}`;
+      document.getElementById('queue-active-count').textContent=`${state.members.length} active members`;
+      const sorted=state.members.slice().sort((a,b)=>a.queuePos-b.queuePos),curIdx=sorted.findIndex(m=>!m.payoutDone);
+      document.getElementById('queue-timeline').innerHTML=sorted.map((m,i)=>{const isCur=i===curIdx,[bg,fg]=AVATAR_COLORS[i%AVATAR_COLORS.length];return`<div class="timeline-item ${m.payoutDone?'paid':isCur?'current':''}"><div class="timeline-num">${m.queuePos}</div><div class="timeline-card"><div style="display:flex;align-items:center;gap:10px;"><div class="avatar" style="background:${bg};color:${fg};width:38px;height:38px;font-size:.8rem;">${initials(m.name)}</div><div style="flex:1;"><strong>#${m.queuePos} ${m.name}</strong><div style="font-size:.73rem;color:var(--muted);">${m.phone} · ${scheduledDateForSlot(m.queuePos)} · ${fmtKES(pot)}</div></div>${m.payoutDone?'<span class="pill pill-paid">✓ Paid</span>':isCur?'<span class="pill pill-gold">👑 Current</span>':'<span class="pill" style="background:#EEF2EF;color:var(--muted);">Up Next</span>'}</div>${isCur&&!m.payoutDone?`<button class="btn btn-primary btn-sm admin-only" style="margin-top:10px;width:100%;" onclick="openPayoutModal('${m.id}')">Confirm Payout (${fmtKES(pot)})</button>`:''}</div></div>`;}).join('');
+
+      const logs=state.auditLog.filter(l=>auditFilter==='ALL'||l.type===auditFilter);
+      document.getElementById('audit-log-list').innerHTML=logs.map(l=>`<div style="padding:12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:#FAFBFA;"><div style="font-size:.68rem;font-weight:800;color:var(--forest);">${l.type}</div><div style="font-size:.84rem;font-weight:600;margin:3px 0;">${l.text}</div><div style="font-size:.68rem;color:var(--muted);">${l.time}${l.official?' · '+l.official:''}</div>${l.type==='SMS AWAITING'?`<div class="btn-group admin-only" style="margin-top:8px;"><button class="btn btn-primary btn-sm" onclick="approveSms('${l.id}')">Approve</button><button class="btn btn-danger btn-sm" onclick="rejectSms('${l.id}')">Reject</button></div>`:''}</div>`).join('');
+    }
+    function setAuditFilter(f,btn){auditFilter=f;document.querySelectorAll('#audit-filters .chip').forEach(c=>c.classList.remove('active'));btn.classList.add('active');renderAll();}
+
+    function draw3DPieChart(){const c=document.getElementById('pie3d-canvas');if(!c)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);const data=[{label:'Paid',val:state.members.reduce((s,m)=>s+m.paidThisMonth,0),color:'#0E8A56',dark:'#095D3A'},{label:'Pending',val:state.members.reduce((s,m)=>s+Math.max(0,MONTHLY_DUE-m.paidThisMonth),0),color:'#D4AF37',dark:'#9A7D1E'},{label:'Penalties',val:state.penaltiesCollected,color:'#C53030',dark:'#8B1E1E'},{label:'Payouts',val:state.payouts.reduce((s,p)=>s+p.net,0),color:'#114B2F',dark:'#082919'}].filter(d=>d.val>0);const tot=data.reduce((s,d)=>s+d.val,0)||1,cx=c.width/2,cy=102,rx=110,ry=54,depth=24;let st=0;data.forEach(sl=>{const a=(sl.val/tot)*Math.PI*2,en=st+a;ctx.fillStyle=sl.dark;ctx.beginPath();for(let x=st;x<=en;x+=.04){const px=cx+Math.cos(x)*rx,py=cy+Math.sin(x)*ry;x===st?ctx.moveTo(px,py):ctx.lineTo(px,py);}for(let x=en;x>=st;x-=.04)ctx.lineTo(cx+Math.cos(x)*rx,cy+depth+Math.sin(x)*ry);ctx.closePath();ctx.fill();st=en;});st=0;data.forEach(sl=>{const a=(sl.val/tot)*Math.PI*2,en=st+a;ctx.fillStyle=sl.color;ctx.beginPath();ctx.moveTo(cx,cy);ctx.ellipse(cx,cy,rx,ry,0,st,en);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();st=en;});document.getElementById('pie-legend').innerHTML=data.map(d=>`<span><i class="legend-dot" style="background:${d.color}"></i>${d.label}: ${Math.round(d.val/tot*100)}%</span>`).join('');}
+    function drawBarLineChart(){const c=document.getElementById('barline-canvas');if(!c)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);const exp=state.members.length*MONTHLY_DUE,col=state.members.reduce((s,m)=>s+m.paidThisMonth,0),months=['Oct','Nov','Dec','Jan'],maxV=Math.max(exp,25000),padL=42,padB=28,w=c.width-padL-16,h=c.height-padB-18,step=w/months.length;months.forEach((m,i)=>{const x=padL+i*step+12,hc=((i===2?col:exp*.85)/maxV)*h,he=(exp/maxV)*h;ctx.fillStyle='#D4AF37';ctx.fillRect(x,18+h-he,18,he);ctx.fillStyle='#0B3B24';ctx.fillRect(x+20,18+h-hc,18,hc);ctx.fillStyle='#5C6F65';ctx.font='11px sans-serif';ctx.fillText(m,x+8,c.height-8);});}
+    function exportExcel(){const mRows=state.members.map(m=>({Slot:m.queuePos,Name:m.name,Role:m.role,Phone:m.phone,Paid:m.paidThisMonth,Total:m.totalContributed,Penalty:memberPenalty(m)}));if(window.XLSX){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(mRows),'Members');XLSX.writeFile(wb,'Pinnacle_Group_Report.xlsx');toast('✅ Excel downloaded');}else{const csv='Slot,Name,Role,Phone,Paid,Total,Penalty\n'+mRows.map(r=>`${r.Slot},"${r.Name}","${r.Role}","${r.Phone}",${r.Paid},${r.Total},${r.Penalty}`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Pinnacle_Group_Members.csv';a.click();toast('✅ CSV downloaded');}}
+    function exportPDF(){if(window.jspdf&&window.jspdf.jsPDF){const doc=new window.jspdf.jsPDF();doc.text('THE PINNACLE GROUP — SELF HELP',14,18);doc.autoTable({startY:26,head:[['#','Member','Phone','Paid','Due']],body:state.members.map(m=>[m.queuePos,m.name,m.phone,m.paidThisMonth,memberBalanceDue(m)])});doc.save('Pinnacle_Statement.pdf');toast('✅ PDF downloaded');}else window.print();}
+    async function exportEncryptedBackup(){const pass=prompt('Passphrase (8+ chars):');if(!pass||pass.length<8)return;const enc=new TextEncoder(),km=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(state)));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'TPG_CHAMA_V7',salt:btoa(String.fromCharCode(...salt)),iv:btoa(String.fromCharCode(...iv)),data:btoa(String.fromCharCode(...new Uint8Array(ct)))})],{type:'application/json'}));a.download='Pinnacle_Backup.json';a.click();toast('🔒 Backup saved');}
+    async function restoreEncryptedBackup(e){if(!currentOfficial)return;const f=e.target.files[0],pass=prompt('Passphrase:');if(!f||!pass)return;try{const p=JSON.parse(await f.text()),dec=new TextDecoder(),enc=new TextEncoder(),salt=Uint8Array.from(atob(p.salt),c=>c.charCodeAt(0)),iv=Uint8Array.from(atob(p.iv),c=>c.charCodeAt(0)),ct=Uint8Array.from(atob(p.data),c=>c.charCodeAt(0)),km=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']),k=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);state=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},k,ct)));saveState();toast('✅ Restored');}catch(err){toast('❌ Decrypt failed');}}
+    function shareReadOnlySnapshot(){const t=`THE PINNACLE GROUP Snapshot (${nowStamp()})\n`+state.members.map(m=>`#${m.queuePos} ${m.name} (${m.phone}): ${m.paidThisMonth>=MONTHLY_DUE?'PAID':'DUE '+memberBalanceDue(m)}`).join('\n');window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');}
+    function shareWhatsApp(target){const h=target==='treasurer'?'Hi Joseph Githinji (Treasurer):':'📢 THE PINNACLE GROUP STATUS';const b=state.members.map(m=>`• ${m.name} (${m.phone}): ${m.paidThisMonth>=MONTHLY_DUE?'Paid':'Due '+memberBalanceDue(m)}`).join('\n');window.open('https://wa.me/?text='+encodeURIComponent(`${h}\n${b}`),'_blank');}
+    if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+    renderAll();startSplash();
+  </script>
+</body>
+</html>

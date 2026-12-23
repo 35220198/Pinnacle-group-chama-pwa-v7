@@ -1,0 +1,67 @@
+name: Build & Deploy Pinnacle Chama PWA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate PWA assets & JSON syntax
+        run: |
+          test -f index.html
+          test -f manifest.webmanifest
+          test -f sw.js
+          test -f assets/logo-coin.jpg
+          test -f icons/icon-192.png
+          test -f icons/icon-512.png
+          python3 -m json.tool manifest.webmanifest > /dev/null
+          node -c sw.js
+
+      - name: Build offline mobile PWA ZIP artifact
+        run: |
+          mkdir -p dist
+          zip -r dist/pinnacle-group-chama-pwa-v7.zip index.html manifest.webmanifest sw.js assets icons README.md -x "*.DS_Store"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinnacle-group-chama-pwa-v7
+          path: dist/pinnacle-group-chama-pwa-v7.zip
+
+  deploy-pages:
+    needs: validate-and-package
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
